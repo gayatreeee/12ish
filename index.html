@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>12ish</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/icon-16.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas class="halftone" id="asciiBg" aria-hidden="true"></canvas>
+
+  <!-- ======================= GALLERY ======================= -->
+  <main id="gallery" class="view">
+    <header class="hero">
+      <p class="pill"><span class="dot" aria-hidden="true"></span> New Year 2027</p>
+      <h1><span class="silver">Stitch someone a</span> <em>New&nbsp;Year</em> <span class="silver">drink</span></h1>
+      <p class="lede">Pick a cocktail, stitch it by hand, add your wish and send it before midnight.</p>
+      <p class="countdown" id="countdown" aria-live="off"></p>
+      <div class="hero-stats" id="heroStats"></div>
+    </header>
+
+    <nav class="filters" aria-label="Filter cards">
+      <div class="seg" role="group" aria-label="Show">
+        <button class="chip is-on" data-filter="all">All</button>
+        <button class="chip" data-filter="new">Not started</button>
+        <button class="chip" data-filter="progress">In progress</button>
+        <button class="chip" data-filter="done">Poured</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="theme-toggle" data-theme-toggle type="button" role="switch" aria-checked="true" title="Card stock: light or dark">
+            <span class="tt-track" aria-hidden="true">
+              <svg class="tt-ico sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>
+              <svg class="tt-ico moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+              <span class="tt-knob"></span>
+            </span>
+            <span class="tt-lbl">Dark card</span>
+          </button>
+    </nav>
+
+    <section class="grid" id="cardGrid" aria-live="polite"></section>
+
+    <section class="closing" aria-labelledby="closingTitle">
+      <h2 id="closingTitle" class="silver">Stitch it. Send it. Cheers.</h2>
+      <div class="wordmark" aria-hidden="true">Sampler</div>
+    </section>
+
+    <footer class="credit">
+      Charts are original homages inspired by Matteo Marzagalli's
+      <a href="https://mossandfog.com/glam-cocktails-illustrated-by-matteo-marzagalli/" target="_blank" rel="noopener">Glam Cocktails</a>
+      on Moss&nbsp;&amp;&nbsp;Fog. Thread numbers refer to DMC stranded cotton.
+    </footer>
+  </main>
+
+  <!-- ======================= STUDIO ======================= -->
+  <section id="studio" class="view" hidden>
+    <header class="studio-head">
+      <a class="back icon-btn" href="#/" aria-label="Back to gallery" title="Gallery"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <div class="title-block">
+        <span class="no" id="stNo">No. 01</span>
+        <h2 id="stName">Cocktail</h2>
+        <span class="glass" id="stGlass">Glass</span>
+      </div>
+      <div class="progress-block" aria-label="Overall progress">
+        <span class="lbl">Overall</span>
+        <div class="bar"><span id="stBar"></span></div>
+        <span class="count" id="stCount">0 / 0</span>
+      </div>
+      <button class="icon-btn" id="soundBtn" aria-pressed="true" aria-label="Mute sounds"><span class="ico" aria-hidden="true">♪</span></button>
+    </header>
+
+    <div class="studio-body">
+      <div class="board-col">
+        <div class="board-wrap" id="boardWrap">
+          <div class="board-frame" id="boardFrame">
+            <canvas id="board" aria-label="Cross-stitch chart. Pick up the needle with a thread, then hover over (or press and drag across) matching squares to stitch. Press and hold still on a large patch to pour."></canvas>
+            <div class="hover-cell" id="hoverCell" hidden aria-hidden="true"></div>
+            <canvas class="fizz" id="fizz" aria-hidden="true"></canvas>
+          </div>
+        </div>
+        <div class="coach" id="coach" hidden role="dialog" aria-labelledby="coachTitle">
+          <div class="coach-demo" aria-hidden="true"><span style="--i:0"></span><span style="--i:1"></span><span style="--i:2"></span><span style="--i:3"></span><span style="--i:4"></span><span style="--i:5"></span><i class="coach-needle"></i></div>
+          <p class="coach-title" id="coachTitle">How to stitch</p>
+          <ol class="coach-steps" id="coachSteps"></ol>
+          <button class="btn primary" id="coachGo" type="button">Start stitching</button>
+        </div>
+        <p class="needle-status" id="needleStatus" role="status" aria-live="polite"></p>
+        <button class="btn primary send-btn send-float" id="sendBtn" type="button" disabled><span class="sl">Send this card</span> <span aria-hidden="true">→</span></button>
+      </div>
+
+      <aside class="panel">
+        <div class="panel-head">
+          <h3>Ingredients</h3>
+          <button class="needle-btn" id="needleBtn" type="button" aria-pressed="false" title="Pick up / put down the needle (N · Esc)"><span class="ti" aria-hidden="true">✕</span><span class="tl">Pick up needle</span></button>
+        </div>
+        <ul id="flossList" role="radiogroup" aria-label="Thread"></ul>
+        <div class="panel-foot">
+          <button class="theme-toggle" data-theme-toggle type="button" role="switch" aria-checked="true" title="Card stock: light or dark">
+            <span class="tt-track" aria-hidden="true">
+              <svg class="tt-ico sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>
+              <svg class="tt-ico moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+              <span class="tt-knob"></span>
+            </span>
+            <span class="tt-lbl">Dark card</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ======================= FINALE: the card ======================= -->
+  <div class="finale" id="finale" hidden role="dialog" aria-modal="true" aria-labelledby="cardName">
+    <div class="finale-inner" tabindex="-1">
+      <p class="pill"><span class="dot" aria-hidden="true"></span> Poured · ready to give</p>
+      <div class="card-row">
+      <div class="card-stage" id="cardStage">
+      <div class="card3d" id="card3d">
+        <article class="face front" id="cardFront">
+          <div class="stk-layer back" id="stkBack"></div>
+          <div class="art-stack">
+            <canvas id="cardDrink" aria-label="The finished stitched drink"></canvas>
+          </div>
+          <div class="card-text">
+            <h2 id="cardName"></h2>
+            <div class="note" id="note">
+              <div class="lamp-glow" id="lampGlow" aria-hidden="true"></div>
+              <div class="tw-line"><span class="dear">Dear</span><div class="tw-wrap tw-to"><input id="msgTo" maxlength="24" placeholder="someone lovely" autocomplete="off" spellcheck="false" aria-label="Who it's for" /><div class="tw-ink" aria-hidden="true"></div></div></div>
+              <div class="tw-wrap tw-msg"><input id="msgText" maxlength="60" placeholder="write them a note…" autocomplete="off" spellcheck="false" aria-label="Your message, first line" /><div class="tw-ink" aria-hidden="true"></div></div>
+              <div class="tw-wrap tw-msg"><input id="msgText2" maxlength="60" autocomplete="off" spellcheck="false" aria-label="Your message, second line" /><div class="tw-ink" aria-hidden="true"></div></div>
+              <div class="lamp-rail" aria-hidden="true">
+                <span class="rod"></span><span class="cap l"></span><span class="cap r"></span>
+                <span class="lamp" id="lamp"><span class="stem"></span><span class="housing"><span class="vents"></span><span class="window"></span><span class="screw"></span></span></span>
+              </div>
+              <p class="owe">— I owe you one</p>
+            </div>
+          </div>
+          <div class="stk-layer front" id="stkFront">
+          </div>
+        </article>
+        <article class="face back" id="cardBack" aria-hidden="true">
+          <div class="back-head">
+            <span class="tag">The recipe</span>
+            <canvas id="backThumb" aria-hidden="true"></canvas>
+          </div>
+          <h2 id="backName"></h2>
+          <p class="back-glass">Glass · <span id="backGlass"></span></p>
+          <h4>Ingredients</h4>
+          <ul class="ingredients" id="backIngredients"></ul>
+          <h4>Method</h4>
+          <ol class="method" id="backMethod"></ol>
+          <p class="back-steps" id="backSteps"></p>
+        </article>
+      </div>
+      </div>
+      <div class="sticker-table" id="stickerTable" role="group" aria-label="Stickers lying beside the card"></div>
+      </div>
+      <div class="finale-actions">
+        <button class="btn primary" id="dlBtn" type="button">Download card</button>
+        <button class="btn primary" id="copyBtn" type="button">Copy link</button>
+        <button class="btn primary" id="backBtn" type="button" hidden>Stitch one back</button>
+        <button class="btn again-btn" id="againBtn" type="button" hidden>Send it to someone else</button>
+      </div>
+      <p class="finale-note" id="finaleNote"></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="ascii-bg.js"></script>
+  <script src="patterns.js"></script>
+  <script src="drinks.js"></script>
+  <script src="stickers.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
