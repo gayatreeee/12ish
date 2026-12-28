@@ -546,7 +546,7 @@
       if (this.stitched[i] === v) return false;
       this.stitched[i] = v; const c = this.card.pat.cells[i];
       this.remaining[c] += v ? -1 : 1;
-      if (v) { this.order.push(i); if (!$('coach').hidden) coach.done(); } else { const at = this.order.lastIndexOf(i); if (at >= 0) this.order.splice(at, 1); }
+      if (v) { this.order.push(i); if (this.order.length === 1) track('stitch_start', { drink: this.card.id }); if (!$('coach').hidden) coach.done(); } else { const at = this.order.lastIndexOf(i); if (at >= 0) this.order.splice(at, 1); }
       if (v && anim) this.animate(i); else { this.anim.delete(i); this.drawCell(i); }
       return true;
     },
@@ -610,7 +610,7 @@
       }
       if (this.stepIdx >= S.length) {
         this.updateProgress(); this.renderTracker();
-        if (!this.finished) { this.finished = true; this.setNeedle(false, true); finale.play(this.card); }
+        if (!this.finished) { this.finished = true; this.setNeedle(false, true); track('card_finished', { drink: this.card.id }); finale.play(this.card); }
         return;
       }
       this.finished = false;
@@ -987,7 +987,7 @@
         R.method.forEach((t, n) => { y += 28 * S; x.fillStyle = ink; x.font = `${15 * S}px Inter, system-ui`; y = wrapText(x, `${n + 1}.  ${t}`, pad, y, fw, 22 * S, 3); });
       });
       try {
-        cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${card.id}-card.png`; a.click(); setToastSafe(); finale.markSent(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+        cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${card.id}-card.png`; a.click(); setToastSafe(); track('card_downloaded', { drink: card.id }); finale.markSent(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
       } catch (e) { toast('This browser would not save the stickers into the image'); }
       function setToastSafe() { toast('Card saved as an image'); }
     },
@@ -999,6 +999,7 @@
      chat apps and social sites, then forwards to #/card/<id>/<packed>. The note and stickers are packed as
      bytes (name \0 note \0 then 2–4 bytes per sticker) rather than JSON; "_" marks the packed form, and old
      JSON links (which start "ey") still open. SHARE_IDS order is fixed — the c/<n>/ pages depend on it. */
+  const track = (n, p) => { try { window.stats && window.stats.track(n, p); } catch (e) {} };
   const SHARE_IDS = ['negroni-twist', 'emerald-martini', 'pink-rocks', 'old-fashioned', 'bordeaux', 'aviation', 'manhattan-rose', 'midori-sour', 'sunset-fizz', 'golden-lager', 'cuba-libre', 'lime-kamikaze'];
   const SK = ['hny', 'y2027', 'flower', 'spark'];
   const u8b64 = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -1036,7 +1037,7 @@
     try { await navigator.clipboard.writeText(url); }
     catch (e) { const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (er) {} t.remove(); }
     const b = $('copyBtn'); b.textContent = 'Link copied ✓'; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = 'Copy link'; }, 1800);
-    toast('Link copied — the note and stickers travel inside the link'); finale.markSent();
+    toast('Link copied — the note and stickers travel inside the link'); track('link_copied', { drink: finale.card.id }); finale.markSent();
   }
   function wrapText(x, text, X, Y, maxW, lh, maxLines) {
     const lines = []; String(text).split('\n').forEach(par => {
@@ -1451,6 +1452,7 @@
       studio.card = null; document.body.classList.remove('in-studio');
       $('gallery').hidden = true; $('studio').hidden = true;
       finale.show(byId[rc[1]], { received: msg, assemble: true });
+      track('page_view', { page_title: 'Received · ' + byId[rc[1]].name }); track('received_open', { drink: rc[1] });
       return;
     }
     const m = location.hash.match(/^#\/stitch\/([\w-]+)/);
@@ -1462,10 +1464,12 @@
       $('gallery').hidden = true; $('studio').hidden = false;
       document.body.classList.add('in-studio');
       studio.open(card);
+      track('page_view', { page_title: 'Stitch · ' + card.name });
     } else {
       studio.card = null; document.body.classList.remove('in-studio');
       $('studio').hidden = true; $('gallery').hidden = false; document.title = '12ish';
       renderGallery(); window.scrollTo(0, 0);
+      track('page_view', { page_title: '12ish · Gallery' });
     }
   }
   window.addEventListener('hashchange', route);

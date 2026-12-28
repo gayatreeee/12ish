@@ -66,6 +66,7 @@
       Charts are original homages inspired by Matteo Marzagalli's
       <a href="https://mossandfog.com/glam-cocktails-illustrated-by-matteo-marzagalli/" target="_blank" rel="noopener">Glam Cocktails</a>
       on Moss&nbsp;&amp;&nbsp;Fog. Thread numbers refer to DMC stranded cotton.
+      <br /><button type="button" class="stats-pref" id="statsPref">Visit stats: off</button>
     </footer>
   </main>
 
@@ -183,12 +184,18 @@
 
   <button type="button" class="finale-close" id="finaleClose" aria-label="Close the card"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15"/><path d="M15.5 15.5l9 9M24.5 15.5l-9 9"/></svg></button>
 
+  <div class="stats-ask" id="statsAsk" hidden role="region" aria-label="Visit stats">
+    <p>Allow anonymous visit stats? Notes and names are never sent.</p>
+    <div class="stats-btns"><button type="button" class="btn" id="statsYes">Allow</button><button type="button" class="btn secondary" id="statsNo">No thanks</button></div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="ascii-bg.js"></script>
   <script src="patterns.js"></script>
   <script src="drinks.js"></script>
   <script src="stickers.js"></script>
+  <script src="analytics.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
