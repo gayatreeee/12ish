@@ -350,7 +350,7 @@
       this.selected = this.firstOpenThread();
       $('stNo').textContent = `No. ${String(card.no).padStart(2, '0')}`;
       $('stName').textContent = card.name; $('stGlass').textContent = card.glass;
-      document.title = `${card.name} · The Cocktail Sampler`;
+      document.title = `${card.name} · 12ish`;
       frame.classList.remove('flip-away'); paintTones(frame, card);
       this.setTool('needle'); this.setNeedle(false, true);
       this.renderThreads(); this.renderTracker(); this.fit(); this.updateProgress(); this.updateUndo();
@@ -995,10 +995,41 @@
   const TYPE_FONT = '"Courier Prime", "Courier New", ui-monospace, monospace';
   const b64u = { enc: str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
     dec: str => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0))) };
+  /* Share links are short: <site>/c/<n>/#<packed>. Each c/<n>/ page carries that drink's preview image for
+     chat apps and social sites, then forwards to #/card/<id>/<packed>. The note and stickers are packed as
+     bytes (name \0 note \0 then 2–4 bytes per sticker) rather than JSON; "_" marks the packed form, and old
+     JSON links (which start "ey") still open. SHARE_IDS order is fixed — the c/<n>/ pages depend on it. */
+  const SHARE_IDS = ['negroni-twist', 'emerald-martini', 'pink-rocks', 'old-fashioned', 'bordeaux', 'aviation', 'manhattan-rose', 'midori-sour', 'sunset-fizz', 'golden-lager', 'cuba-libre', 'lime-kamikaze'];
+  const SK = ['hny', 'y2027', 'flower', 'spark'];
+  const u8b64 = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64u8 = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
+  const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+  function packCard(m, list) {
+    const te = new TextEncoder(), out = [...te.encode(m.to || ''), 0, ...te.encode(m.text || ''), 0];
+    list.forEach(i => {
+      const ki = SK.indexOf(i.k); if (ki < 0) return;
+      out.push(ki | (i.b ? 4 : 0) | (i.auto ? 8 : 0));
+      if (!i.auto) out.push(Math.round(clampN(i.x, 0, 1) * 250), Math.round(clampN(i.y, 0, 2.5) * 100));
+      out.push((Math.round(i.r) + 128) & 255);
+    });
+    return '_' + u8b64(Uint8Array.from(out));
+  }
+  function unpackCard(str) { // → the same shape the JSON links used: { t, m, s: [[k, x‰, y‰, r, b]] }
+    const u = b64u8(str.slice(1)), td = new TextDecoder(), i = u.indexOf(0), j = u.indexOf(0, i + 1);
+    if (i < 0 || j < 0) throw new Error('bad link');
+    const s = []; let p = j + 1;
+    while (p < u.length) {
+      const f = u[p++], k = SK[f & 3], b = f & 4 ? 1 : 0;
+      if (f & 8) s.push([k, -1, -1, u[p++] - 128, b]);
+      else { const x = u[p++], y = u[p++]; s.push([k, x * 4, y * 10, u[p++] - 128, b]); }
+    }
+    return { t: td.decode(u.slice(0, i)), m: td.decode(u.slice(i + 1, j)), s };
+  }
   function shareLink(card) {
-    const m = store.msg(card.id), s = stk.data().map(i => i.auto ? [i.k, -1, -1, Math.round(i.r), i.b ? 1 : 0] : [i.k, Math.round(i.x * 1000), Math.round(i.y * 1000), Math.round(i.r), i.b ? 1 : 0]);
-    const data = b64u.enc(JSON.stringify({ t: m.to || '', m: m.text || '', s }));
-    return location.href.split('#')[0].split('?')[0] + `#/card/${card.id}/${data}`;
+    const m = store.msg(card.id), n = SHARE_IDS.indexOf(card.id) + 1, data = packCard(m, stk.data());
+    const root = location.href.split('#')[0].split('?')[0].replace(/index\.html$/, '');
+    if (!n) return root + `#/card/${card.id}/${data}`;
+    return root + `c/${n}/` + (location.protocol === 'file:' ? 'index.html' : '') + '#' + data;
   }
   async function copyLink() {
     const url = shareLink(finale.card);
@@ -1180,7 +1211,7 @@
         const el = looseEl(k), on = items.some(i => i.k === k);
         el.classList.toggle('used', on);
         el.setAttribute('aria-label', on ? `Take the ${SL[k].label} sticker off the card` : `Stick the ${SL[k].label} sticker on the card`);
-        el.title = on ? 'On the card — click to take it back' : 'Click to stick it on the card';
+        el.title = on ? 'On the card — click to take it back' : 'Click, or drag it onto the card';
       });
     }
     function fly(k, from, to, done) { // a copy of the sticker travels between the table and the card
@@ -1217,8 +1248,43 @@
     }
     table.addEventListener('click', e => {
       const b = e.target.closest('.loose'); if (!b) return; e.stopPropagation();
+      if (performance.now() - lastDrag < 250) return; // that was the end of a drag, not a click
       const on = items.find(i => i.k === b.dataset.k); on ? giveBack(on) : add(b.dataset.k);
     });
+    /* with a mouse, a loose sticker can also be dragged straight onto the card and dropped where you let go */
+    let tdrag = null;
+    table.addEventListener('pointerdown', e => {
+      const b = e.target.closest('.loose'); if (!b || ro || e.pointerType === 'touch' || e.button !== 0) return;
+      if (items.some(i => i.k === b.dataset.k)) return; // already on the card: a click takes it back
+      tdrag = { k: b.dataset.k, b, id: e.pointerId, sx: e.clientX, sy: e.clientY, g: null };
+      try { b.setPointerCapture(e.pointerId); } catch (er) {}
+    });
+    table.addEventListener('pointermove', e => {
+      const d = tdrag; if (!d || e.pointerId !== d.id) return;
+      if (!d.g) {
+        if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return;
+        d.w = (d.k === 'hny' ? hnyW() : SL[d.k].w) * face.getBoundingClientRect().width;
+        d.g = document.createElement('div'); d.g.className = 'stk-fly'; d.g.innerHTML = STICKERS.svg(d.k);
+        d.g.style.width = d.w + 'px'; d.g.style.transform = `translate(-50%,-50%) rotate(${spots[d.k].r}deg) scale(1.06)`;
+        document.body.appendChild(d.g); d.b.classList.add('lifted');
+      }
+      d.g.style.left = e.clientX + 'px'; d.g.style.top = e.clientY + 'px';
+    });
+    const tend = e => {
+      const d = tdrag; if (!d || e.pointerId !== d.id) return; tdrag = null;
+      if (!d.g) return; // a plain click: the click handler sticks it on
+      lastDrag = performance.now(); d.g.remove();
+      const fr = face.getBoundingClientRect(), u = fr.width || 1;
+      const over = e.type === 'pointerup' && e.clientX > fr.left && e.clientX < fr.right && e.clientY > fr.top && e.clientY < fr.bottom;
+      if (over) {
+        const it = { k: d.k, x: clamp((e.clientX - fr.left) / u, 0.02, 0.98), y: clamp((e.clientY - fr.top) / u, 0.02, ratio() - 0.02), r: spots[d.k].r, b: d.k === 'hny', auto: false };
+        items.push(it); make(it); d.b.classList.remove('lifted'); syncLoose(); lastTouch = performance.now();
+        if (!reduceMotion.matches) slap(it.el, 0); sound.snap(); save();
+      } else { // dropped off the card: it drifts back to where it was lying
+        fly(d.k, { x: e.clientX, y: e.clientY, w: d.w, r: spots[d.k].r }, { ...centre(d.b), w: parseFloat(d.b.style.width), r: spots[d.k].r }, () => d.b.classList.remove('lifted'));
+      }
+    };
+    table.addEventListener('pointerup', tend); table.addEventListener('pointercancel', tend);
 
     face.addEventListener('click', e => { const b = e.target.closest('.stk-off'); if (!b) return; e.stopPropagation(); giveBack(items.find(i => i.el === b.closest('.stk'))); });
     face.addEventListener('pointerdown', e => {
@@ -1277,7 +1343,7 @@
       relayout() { items.forEach(place); layoutTable(); },
       slapAll() { if (reduceMotion.matches || !items.length) return; items.forEach((it, n) => slap(it.el, n * 110)); setTimeout(() => sound.snap(), 260); },
       busy: () => !!drag || performance.now() - lastTouch < 700,
-      dragging: () => !!drag || performance.now() - lastDrag < 250,
+      dragging: () => !!drag || !!tdrag || performance.now() - lastDrag < 250,
       select: it => select(it),
     };
   })();
@@ -1364,6 +1430,7 @@
   };
   $('backBtn').onclick = () => { location.hash = '#/'; };
   const closeFinale = () => { if (finale.received) location.hash = '#/'; else finale.hide(); };
+  $('finaleClose').onclick = () => closeFinale();
   // anywhere outside the card (and its buttons) takes you back to the stitching
   $('finale').addEventListener('click', e => { if (asm || stk.dragging()) return; if (!e.target.closest('.card-stage, .finale-actions, .loose')) closeFinale(); });
   window.addEventListener('resize', () => { if (!$('finale').hidden) stk.relayout(); });
@@ -1374,7 +1441,7 @@
     if (rc && byId[rc[1]]) { // a card someone sent: show it, read-only (stitch replay arrives in stage 4)
       let msg = { to: '', text: '' };
       try {
-        const d = JSON.parse(b64u.dec(rc[2])), cl = (v, a, b) => Math.max(a, Math.min(b, +v || 0));
+        const d = rc[2][0] === '_' ? unpackCard(rc[2]) : JSON.parse(b64u.dec(rc[2])), cl = (v, a, b) => Math.max(a, Math.min(b, +v || 0));
         const st = Array.isArray(d.s) ? d.s.slice(0, 12).filter(a => Array.isArray(a) && STICKERS.LIST[a[0]]).map(a => a[1] < 0
           ? { k: a[0], auto: true, r: cl(a[3], -180, 180), b: !!a[4] }
           : { k: a[0], x: cl(a[1] / 1000, 0, 1), y: cl(a[2] / 1000, 0, 3), r: cl(a[3], -180, 180), b: !!a[4] }) : null;
@@ -1397,7 +1464,7 @@
       studio.open(card);
     } else {
       studio.card = null; document.body.classList.remove('in-studio');
-      $('studio').hidden = true; $('gallery').hidden = false; document.title = 'The Cocktail Sampler — stitch someone a drink';
+      $('studio').hidden = true; $('gallery').hidden = false; document.title = '12ish';
       renderGallery(); window.scrollTo(0, 0);
     }
   }
